@@ -5,6 +5,7 @@ import Drawingtools from './Drawingtools';
 import GameControls from './GameControls';
 import ChatBox from './ChatBox';
 import WordSelection from './WordSelection';
+import GameOverModal from './GameOverModal';
 import { FiEdit3, FiEye, FiClock, FiCheckCircle } from 'react-icons/fi';
 
 const SERVER_URL = 'http://localhost:5000';
@@ -337,9 +338,9 @@ const Canvas = () => {
 
     socket.on('gameEnded', (finalUsers) => {
       setGameState('ended');
-      navigate('/game-over', {
-        state: { users: finalUsers, roomId, username, isCreator }
-      });
+      if (Array.isArray(finalUsers)) {
+        setUsers(finalUsers);
+      }
     });
 
     // Remote Drawing Events
@@ -504,6 +505,11 @@ const Canvas = () => {
     socketRef.current?.emit('endGame', roomId);
   };
 
+  const handlePlayAgain = () => {
+    socketRef.current?.emit('restartGame', roomId);
+    setGameState('waiting');
+  };
+
   const handleSendMessage = (msg) => {
     socketRef.current?.emit('sendMessage', { roomId, message: msg, username });
     if (currentWord && msg.toLowerCase() === currentWord.toLowerCase()) {
@@ -526,6 +532,15 @@ const Canvas = () => {
             <p className="text-xs text-slate-500">Redirecting to lobby...</p>
           </div>
         </div>
+      )}
+
+      {/* Game Over Celebration Modal */}
+      {gameState === 'ended' && (
+        <GameOverModal
+          users={users}
+          onPlayAgain={handlePlayAgain}
+          onLeave={() => navigate('/')}
+        />
       )}
 
       {/* Drawer Word Selection Overlay Modal */}
