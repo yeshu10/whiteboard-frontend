@@ -4,7 +4,7 @@ import { io } from 'socket.io-client';
 import { FiUsers, FiCopy, FiCheck, FiPlay, FiLogIn, FiArrowLeft, FiAlertCircle } from 'react-icons/fi';
 import { FaPalette } from 'react-icons/fa';
 
-const SERVER_URL = 'http://localhost:5000';
+const SERVER_URL = 'https://whiteboard-backend-kvy5.onrender.com';
 
 const RoomAccess = () => {
   const [username, setUsername] = useState('');

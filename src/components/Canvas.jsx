@@ -8,7 +8,7 @@ import WordSelection from './WordSelection';
 import GameOverModal from './GameOverModal';
 import { FiEdit3, FiEye, FiClock, FiCheckCircle } from 'react-icons/fi';
 
-const SERVER_URL = 'http://localhost:5000';
+const SERVER_URL = 'https://whiteboard-backend-kvy5.onrender.com';
 const CANVAS_WIDTH = 1200;
 const CANVAS_HEIGHT = 800;
 
