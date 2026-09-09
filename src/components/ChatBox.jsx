@@ -104,12 +104,12 @@ const ChatBox = ({ onSendMessage, messages = [], isDrawing = false, currentWord 
               onChange={(e) => setInputMessage(e.target.value)}
               placeholder="Type your guess here..."
               autoComplete="off"
-              className="flex-1 px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+              className="flex-1 px-3 sm:px-3.5 py-2 sm:py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
             />
             <button
               type="submit"
               disabled={!inputMessage.trim()}
-              className="p-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-lg shadow-indigo-600/20 cursor-pointer flex-shrink-0"
+              className="p-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-lg shadow-indigo-600/20 cursor-pointer flex-shrink-0 flex items-center justify-center min-w-[40px] min-h-[40px]"
               title="Send Guess"
             >
               <FiSend className="w-4 h-4" />

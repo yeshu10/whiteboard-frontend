@@ -6,9 +6,14 @@ import GameControls from './GameControls';
 import ChatBox from './ChatBox';
 import WordSelection from './WordSelection';
 import GameOverModal from './GameOverModal';
-import { FiEdit3, FiEye, FiClock, FiCheckCircle } from 'react-icons/fi';
+import { FiEdit3, FiEye, FiClock, FiCheckCircle, FiType, FiMessageSquare, FiUsers, FiX, FiCheck } from 'react-icons/fi';
 
-const SERVER_URL = 'https://whiteboard-backend-kvy5.onrender.com';
+const SERVER_URL =
+  import.meta.env.VITE_SERVER_URL ||
+  (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+    ? 'http://localhost:5000'
+    : 'https://whiteboard-backend-kvy5.onrender.com');
+
 const CANVAS_WIDTH = 1200;
 const CANVAS_HEIGHT = 800;
 
@@ -40,11 +45,23 @@ const Canvas = () => {
   const canvasHistoryRef = useRef([]);
 
   // Drawing tools state
-  const [tool, setTool] = useState('pencil'); // 'pencil' | 'erase' | 'line' | 'rectangle' | 'circle' | 'fill'
+  const [tool, setTool] = useState('pencil'); // 'pencil' | 'erase' | 'line' | 'rectangle' | 'circle' | 'fill' | 'text'
   const [pointerSize, setPointerSize] = useState(6);
   const [selectedColor, setSelectedColor] = useState('#000000');
   const [isDrawing, setIsDrawing] = useState(false);
   const [startPos, setStartPos] = useState(null);
+
+  // Mobile layout tab state: 'chat' | 'controls'
+  const [mobileTab, setMobileTab] = useState('chat');
+
+  // Text Tool Placement Modal State
+  const [textModal, setTextModal] = useState({
+    isOpen: false,
+    x: 0,
+    y: 0,
+    text: '',
+    fontSize: 24
+  });
 
   // Game state
   const [gameState, setGameState] = useState('waiting');
@@ -111,6 +128,11 @@ const Canvas = () => {
       }
     } else if (action.type === 'fill') {
       executeFloodFill(ctx, action.x, action.y, action.color);
+    } else if (action.type === 'text') {
+      ctx.font = `bold ${action.fontSize || 24}px sans-serif`;
+      ctx.fillStyle = action.color || '#000000';
+      ctx.textBaseline = 'top';
+      ctx.fillText(action.text, action.x, action.y);
     }
   }, []);
 
@@ -368,6 +390,14 @@ const Canvas = () => {
       }
     });
 
+    socket.on('text', (actionData) => {
+      const ctx = canvasRef.current?.getContext('2d');
+      if (ctx) {
+        renderAction(ctx, { type: 'text', ...actionData });
+        canvasHistoryRef.current.push({ type: 'text', ...actionData });
+      }
+    });
+
     socket.on('clear', () => {
       const ctx = canvasRef.current?.getContext('2d');
       if (ctx) {
@@ -387,23 +417,59 @@ const Canvas = () => {
     if (!canvas) return null;
 
     const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+
     const scaleX = CANVAS_WIDTH / rect.width;
     const scaleY = CANVAS_HEIGHT / rect.height;
 
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    let clientX = e.clientX;
+    let clientY = e.clientY;
+
+    if (clientX === undefined && e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else if (clientX === undefined && e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
+    }
+
+    if (clientX === undefined || clientY === undefined) return null;
 
     return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY
+      x: Math.max(0, Math.min(CANVAS_WIDTH, (clientX - rect.left) * scaleX)),
+      y: Math.max(0, Math.min(CANVAS_HEIGHT, (clientY - rect.top) * scaleY))
     };
   };
 
-  // Mouse / Touch Event Handlers
+  // Modern Pointer Event Handlers (Unified Touch & Mouse with Pointer Capture)
   const handlePointerDown = (e) => {
     if (!isDrawingTurn || gameState !== 'drawing') return;
+    if (e.isPrimary === false) return;
+
+    if (e.cancelable && e.preventDefault) {
+      e.preventDefault();
+    }
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch (err) {
+      // Ignore if unsupported
+    }
+
     const pos = getCoordinates(e);
     if (!pos) return;
+
+    // Text tool: Open placement dialog at tapped position
+    if (tool === 'text') {
+      setTextModal({
+        isOpen: true,
+        x: Math.round(pos.x),
+        y: Math.round(pos.y),
+        text: '',
+        fontSize: Math.max(20, pointerSize * 3)
+      });
+      return;
+    }
 
     if (tool === 'fill') {
       const ctx = canvasRef.current.getContext('2d');
@@ -423,6 +489,12 @@ const Canvas = () => {
 
   const handlePointerMove = (e) => {
     if (!isDrawing || !isDrawingTurn || !startPos || gameState !== 'drawing') return;
+    if (e.isPrimary === false) return;
+
+    if (e.cancelable && e.preventDefault) {
+      e.preventDefault();
+    }
+
     const pos = getCoordinates(e);
     if (!pos) return;
 
@@ -448,6 +520,14 @@ const Canvas = () => {
   };
 
   const handlePointerUp = (e) => {
+    try {
+      if (e.currentTarget?.hasPointerCapture && e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch (err) {
+      // Ignore
+    }
+
     if (!isDrawing || !isDrawingTurn || !startPos) {
       setIsDrawing(false);
       setStartPos(null);
@@ -476,6 +556,32 @@ const Canvas = () => {
 
     setIsDrawing(false);
     setStartPos(null);
+  };
+
+  // Confirm Text Tool Placement
+  const handleConfirmText = (textValue, fontSizeValue) => {
+    if (!textValue || !textValue.trim()) {
+      setTextModal({ isOpen: false, x: 0, y: 0, text: '', fontSize: 24 });
+      return;
+    }
+
+    const ctx = canvasRef.current?.getContext('2d');
+    const textAction = {
+      type: 'text',
+      text: textValue.trim(),
+      x: textModal.x,
+      y: textModal.y,
+      fontSize: fontSizeValue || textModal.fontSize || 24,
+      color: selectedColor,
+      roomId
+    };
+
+    if (ctx) {
+      renderAction(ctx, textAction);
+    }
+    socketRef.current?.emit('text', textAction);
+    canvasHistoryRef.current.push(textAction);
+    setTextModal({ isOpen: false, x: 0, y: 0, text: '', fontSize: 24 });
   };
 
   // Canvas Actions
@@ -518,7 +624,7 @@ const Canvas = () => {
   };
 
   return (
-    <div className="h-screen bg-slate-950 text-white flex flex-col overflow-hidden font-sans select-none">
+    <div className="h-[100dvh] min-h-[100dvh] bg-slate-950 text-white flex flex-col overflow-hidden font-sans select-none">
 
       {/* Flash Toast */}
       {flashMessage && <FlashToast message={flashMessage} />}
@@ -555,68 +661,163 @@ const Canvas = () => {
         />
       )}
 
-      {/* Header Banner */}
-      <header className="bg-slate-900/90 border-b border-slate-800 px-6 py-3 flex items-center justify-between z-20 flex-shrink-0">
-        <div className="flex items-center space-x-3">
-          <span className="font-extrabold text-lg bg-gradient-to-r from-purple-400 to-indigo-300 bg-clip-text text-transparent">
-            Multiplayer Whiteboard
+      {/* Text Tool Placement Modal */}
+      {textModal.isOpen && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="bg-slate-900 border border-indigo-500/50 p-5 rounded-2xl max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center space-x-2 text-indigo-300 font-bold text-sm">
+                <FiType className="w-5 h-5" />
+                <span>Add Text to Whiteboard</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTextModal({ isOpen: false, x: 0, y: 0, text: '', fontSize: 24 })}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 cursor-pointer"
+              >
+                <FiX className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                Text Content
+              </label>
+              <input
+                type="text"
+                autoFocus
+                value={textModal.text}
+                onChange={(e) => setTextModal(prev => ({ ...prev, text: e.target.value }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleConfirmText(textModal.text, textModal.fontSize);
+                  }
+                }}
+                placeholder="Type text to place on canvas..."
+                className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+
+            {/* Font Size Selector */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">
+                Font Size
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { label: 'Small', size: 18 },
+                  { label: 'Medium', size: 26 },
+                  { label: 'Large', size: 36 },
+                  { label: 'Huge', size: 48 }
+                ].map((item) => (
+                  <button
+                    key={item.size}
+                    type="button"
+                    onClick={() => setTextModal(prev => ({ ...prev, fontSize: item.size }))}
+                    className={`py-2 px-1 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                      (textModal.fontSize || 24) === item.size
+                        ? 'bg-indigo-600 text-white border-indigo-400 shadow-md'
+                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Color preview */}
+            <div className="flex items-center space-x-2 text-xs text-slate-400 bg-slate-950/60 p-2.5 rounded-xl border border-slate-800">
+              <span>Text Color:</span>
+              <span
+                className="w-4 h-4 rounded-full border border-slate-600"
+                style={{ backgroundColor: selectedColor }}
+              />
+              <span className="font-mono text-slate-300">{selectedColor}</span>
+            </div>
+
+            <div className="flex space-x-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setTextModal({ isOpen: false, x: 0, y: 0, text: '', fontSize: 24 })}
+                className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl transition text-sm cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleConfirmText(textModal.text, textModal.fontSize)}
+                disabled={!textModal.text.trim()}
+                className="flex-1 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-xl shadow-lg transition text-sm flex items-center justify-center space-x-1.5 cursor-pointer"
+              >
+                <FiCheck className="w-4 h-4" />
+                <span>Place Text</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Responsive Header Banner */}
+      <header className="bg-slate-900/90 border-b border-slate-800 px-3 sm:px-6 py-2 sm:py-3 flex items-center justify-between z-20 flex-shrink-0 gap-2">
+        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+          <span className="font-extrabold text-base sm:text-lg bg-gradient-to-r from-purple-400 to-indigo-300 bg-clip-text text-transparent truncate">
+            Whiteboard
           </span>
-          <span className="px-2.5 py-1 bg-slate-800 border border-slate-700 text-xs font-mono font-bold rounded-lg text-indigo-300">
-            Room: {roomId}
+          <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 bg-slate-800 border border-slate-700 text-[10px] sm:text-xs font-mono font-bold rounded-lg text-indigo-300 flex-shrink-0">
+            {roomId}
           </span>
         </div>
 
         {/* Word Display / Hint Banner */}
         {gameState === 'drawing' && (
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-2">
             {isDrawingTurn ? (
-              <div className="px-4 py-1.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-xl font-bold text-sm flex items-center space-x-2">
-                <FiEdit3 className="w-4 h-4" />
-                <span>You are drawing: <strong className="text-white underline">{currentWord}</strong></span>
+              <div className="px-2.5 py-1 sm:px-4 sm:py-1.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-xl font-bold text-xs sm:text-sm flex items-center space-x-1.5 sm:space-x-2">
+                <FiEdit3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
+                <span className="truncate">Draw: <strong className="text-white underline">{currentWord}</strong></span>
               </div>
             ) : (
-              <div className="px-4 py-1.5 bg-indigo-500/20 text-indigo-200 border border-indigo-500/40 rounded-xl font-mono font-bold text-base tracking-widest flex items-center space-x-2">
-                <FiEye className="w-4 h-4 text-indigo-400" />
-                <span>Word Hint: <strong className="text-amber-300">{currentWordHint || '_ _ _ _ _'}</strong></span>
+              <div className="px-2.5 py-1 sm:px-4 sm:py-1.5 bg-indigo-500/20 text-indigo-200 border border-indigo-500/40 rounded-xl font-mono font-bold text-xs sm:text-base tracking-wider sm:tracking-widest flex items-center space-x-1.5 sm:space-x-2">
+                <FiEye className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 flex-shrink-0" />
+                <span>Hint: <strong className="text-amber-300">{currentWordHint || '_ _ _ _ _'}</strong></span>
               </div>
             )}
           </div>
         )}
 
         {/* Current Drawer Banner */}
-        <div className="text-xs font-medium text-slate-400">
-          Artist: <span className="font-bold text-slate-200">{currentDrawer?.username || 'Waiting...'}</span>
+        <div className="text-[10px] sm:text-xs font-medium text-slate-400 flex-shrink-0">
+          <span className="hidden sm:inline">Artist: </span><span className="font-bold text-slate-200">{currentDrawer?.username || 'Waiting...'}</span>
         </div>
       </header>
 
-      {/* Main Grid Workspace */}
-      <div className="flex-1 flex overflow-hidden p-4 gap-4">
+      {/* Main Responsive Grid Workspace */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden p-2 sm:p-4 gap-2 sm:gap-4 min-h-0">
 
         {/* Left Side: Whiteboard Workspace */}
-        <div className="flex-1 flex flex-col gap-3 min-w-0">
+        <div className="flex-1 flex flex-col gap-2 sm:gap-3 min-w-0 min-h-0">
 
           {/* Canvas Container */}
-          <div className="flex-1 bg-slate-900 border border-slate-800 rounded-3xl p-3 shadow-2xl relative flex items-center justify-center overflow-hidden">
+          <div className="flex-1 bg-slate-900 border border-slate-800 rounded-2xl sm:rounded-3xl p-1.5 sm:p-3 shadow-2xl relative flex items-center justify-center overflow-hidden min-h-0">
 
             {!isDrawingTurn && gameState === 'drawing' && (
-              <div className="absolute top-4 left-4 bg-slate-800/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-700 text-xs font-medium text-slate-300 pointer-events-none z-10 flex items-center space-x-1.5">
-                <FiEye className="w-4 h-4 text-indigo-400" />
-                <span>Guess what's being drawn live!</span>
+              <div className="absolute top-2 left-2 sm:top-4 sm:left-4 bg-slate-800/80 backdrop-blur-md px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl border border-slate-700 text-[10px] sm:text-xs font-medium text-slate-300 pointer-events-none z-10 flex items-center space-x-1.5">
+                <FiEye className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400" />
+                <span className="hidden sm:inline">Guess what's being drawn live!</span>
               </div>
             )}
 
             <canvas
               ref={canvasRef}
-              onMouseDown={handlePointerDown}
-              onMouseMove={handlePointerMove}
-              onMouseUp={handlePointerUp}
-              onMouseLeave={handlePointerUp}
-              onTouchStart={handlePointerDown}
-              onTouchMove={handlePointerMove}
-              onTouchEnd={handlePointerUp}
-              className="bg-white rounded-2xl shadow-inner max-w-full max-h-full aspect-[3/2] touch-none"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              className="bg-white rounded-xl sm:rounded-2xl shadow-inner max-w-full max-h-full aspect-[3/2] touch-none select-none"
               style={{
-                cursor: isDrawingTurn && gameState === 'drawing' ? 'crosshair' : 'not-allowed'
+                cursor: isDrawingTurn && gameState === 'drawing' ? (tool === 'text' ? 'text' : 'crosshair') : 'not-allowed',
+                touchAction: 'none'
               }}
             />
           </div>
@@ -638,8 +839,8 @@ const Canvas = () => {
 
         </div>
 
-        {/* Right Side: Game Controls & Chat (Fixed 340px width) */}
-        <div className="w-[340px] flex flex-col gap-4 flex-shrink-0">
+        {/* Desktop Right Side: Game Controls & Chat (Fixed width on lg+) */}
+        <div className="hidden lg:flex w-[340px] xl:w-[380px] flex-col gap-4 flex-shrink-0 min-h-0">
           <GameControls
             isCreator={isCreating}
             gameState={gameState}
@@ -663,6 +864,67 @@ const Canvas = () => {
               currentWord={currentWord}
               hasGuessed={hasGuessed}
             />
+          </div>
+        </div>
+
+        {/* Mobile Bottom Section: Tab Switcher (Chat vs Players) */}
+        <div className="flex lg:hidden flex-col h-[40vh] max-h-[40vh] sm:h-[42vh] flex-shrink-0 bg-slate-900/90 rounded-2xl border border-slate-800 p-2 overflow-hidden">
+          {/* Tab Navigation */}
+          <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 mb-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileTab('chat')}
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
+                mobileTab === 'chat'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <FiMessageSquare className="w-3.5 h-3.5" />
+              <span>Chat & Guesses {messages.length > 0 ? `(${messages.length})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('controls')}
+              className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center space-x-1.5 cursor-pointer ${
+                mobileTab === 'controls'
+                  ? 'bg-indigo-600 text-white shadow'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <FiUsers className="w-3.5 h-3.5" />
+              <span>Players ({users.length})</span>
+            </button>
+          </div>
+
+          {/* Mobile Tab Content */}
+          <div className="flex-1 min-h-0 overflow-hidden">
+            {mobileTab === 'chat' ? (
+              <ChatBox
+                onSendMessage={handleSendMessage}
+                messages={messages}
+                isDrawing={isDrawingTurn}
+                currentWord={currentWord}
+                hasGuessed={hasGuessed}
+              />
+            ) : (
+              <div className="h-full overflow-y-auto custom-scrollbar">
+                <GameControls
+                  isCreator={isCreating}
+                  gameState={gameState}
+                  users={users}
+                  currentRound={currentRound}
+                  maxRounds={maxRounds}
+                  timeLeft={timeLeft}
+                  currentDrawer={currentDrawer}
+                  roomId={roomId}
+                  onStartGame={handleStartGame}
+                  onWordSelect={handleWordSelect}
+                  onEndGame={handleEndGame}
+                  isDrawingTurn={isDrawingTurn}
+                />
+              </div>
+            )}
           </div>
         </div>
 

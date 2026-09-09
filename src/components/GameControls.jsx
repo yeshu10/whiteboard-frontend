@@ -51,7 +51,7 @@ const GameControls = ({
   };
 
   return (
-    <div className="bg-slate-800/90 backdrop-blur-xl border border-slate-700/60 rounded-2xl shadow-xl p-4 flex flex-col space-y-4 text-white">
+    <div className="bg-slate-800/90 backdrop-blur-xl border border-slate-700/60 rounded-2xl shadow-xl p-3 sm:p-4 flex flex-col space-y-3 sm:space-y-4 text-white w-full">
 
       {/* Room Code Bar */}
       <div className="bg-slate-900/80 p-3 rounded-xl border border-slate-700/50 flex items-center justify-between">
@@ -195,8 +195,8 @@ const GameControls = ({
 
       {/* Round Selection Modal */}
       {showRoundModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-4">
-          <div className="bg-slate-800 border border-slate-700 p-6 rounded-3xl max-w-sm w-full shadow-2xl space-y-5 animate-fade-in">
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4">
+          <div className="bg-slate-800 border border-slate-700 p-5 sm:p-6 rounded-2xl sm:rounded-3xl max-w-sm w-full shadow-2xl space-y-4 sm:space-y-5 max-h-[90dvh] overflow-y-auto custom-scrollbar animate-fade-in">
             <div className="text-center">
               <h3 className="text-xl font-extrabold text-white mb-1">Game Configuration</h3>
               <p className="text-slate-400 text-xs">Select how many rounds to play</p>

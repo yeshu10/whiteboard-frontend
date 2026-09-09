@@ -63,7 +63,7 @@ const GameOverModal = ({ users = [], onPlayAgain, onLeave }) => {
                 ))}
             </div>
 
-            <div className="relative w-full max-w-lg bg-slate-900/95 border border-amber-500/40 p-8 rounded-3xl shadow-2xl shadow-amber-500/10 text-center z-10 overflow-hidden">
+            <div className="relative w-full max-w-lg bg-slate-900/95 border border-amber-500/40 p-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-2xl shadow-amber-500/10 text-center z-10 overflow-y-auto max-h-[90dvh] custom-scrollbar">
 
                 {/* Glow backdrop behind trophy */}
                 <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-48 h-48 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />

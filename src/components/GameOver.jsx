@@ -28,12 +28,12 @@ const GameOver = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center p-4 relative overflow-hidden font-sans">
+    <div className="min-h-[100dvh] bg-slate-900 text-white flex items-center justify-center p-3 sm:p-4 relative overflow-hidden font-sans">
       {/* Background Glows */}
-      <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-purple-600/30 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[500px] h-[500px] bg-indigo-600/30 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-[-10%] left-[-10%] w-[350px] sm:w-[500px] h-[350px] sm:h-[500px] bg-purple-600/30 rounded-full blur-[100px] sm:blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-[-10%] right-[-10%] w-[350px] sm:w-[500px] h-[350px] sm:h-[500px] bg-indigo-600/30 rounded-full blur-[100px] sm:blur-[120px] pointer-events-none" />
 
-      <div className="w-full max-w-lg bg-slate-800/90 backdrop-blur-xl p-8 rounded-3xl border border-slate-700/60 shadow-2xl z-10 flex flex-col items-center">
+      <div className="w-full max-w-lg bg-slate-800/90 backdrop-blur-xl p-5 sm:p-8 rounded-2xl sm:rounded-3xl border border-slate-700/60 shadow-2xl z-10 flex flex-col items-center">
 
         {/* Title */}
         <div className="text-center mb-6">

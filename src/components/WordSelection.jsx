@@ -5,15 +5,15 @@ const WordSelection = ({ onWordSelect, options }) => {
   if (!options) return null;
 
   return (
-    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-slate-800 border border-slate-700/80 p-8 rounded-3xl max-w-2xl w-full shadow-2xl space-y-6">
+    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-3 sm:p-4 animate-fade-in">
+      <div className="bg-slate-800 border border-slate-700/80 p-4 sm:p-8 rounded-2xl sm:rounded-3xl max-w-2xl w-full shadow-2xl space-y-4 sm:space-y-6 max-h-[90dvh] overflow-y-auto custom-scrollbar">
 
-        <div className="text-center space-y-2">
+        <div className="text-center space-y-1.5 sm:space-y-2">
           <div className="inline-flex items-center space-x-2 px-3 py-1 bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded-full text-xs font-bold uppercase tracking-wider">
             <FiEdit3 className="w-4 h-4" />
             <span>It's Your Turn!</span>
           </div>
-          <h3 className="text-2xl font-black text-white">Choose a Word to Draw</h3>
+          <h3 className="text-xl sm:text-2xl font-black text-white">Choose a Word to Draw</h3>
           <p className="text-slate-400 text-xs">Select any word below to start drawing on the canvas</p>
         </div>
 
